@@ -78,6 +78,13 @@ inline const std::unordered_map<std::string, Setter>& globalTable()
         // added with the big build: ranges are the ones of the page's knobs
         S87_FR(highCutHz, 20.f, 20000.f); S87_IR(auxSlope, 0, 5); S87_B(ampLink); S87_IR(fRoute, 0, 1); S87_FR(build, 0.f, 1.f);
         S87_IR(modFxType, 0, 2); S87_B(mfxMulti);
+        // reverb and delay types (shared with Purrrverb); type 0 = Classic, the original engine
+        S87_IR(reverbType, 0, 10); S87_IR(rvLexMode, 0, 4); S87_FR(rvLexBlend, 0, 1); S87_FR(rvRoom, 0.5, 1.6); S87_FR(rvMod, 0, 1); S87_FR(rvColor, -1, 1); S87_FR(rvSpecial, 0, 1); S87_FR(reverbHighCutHz, 1000, 20000);
+        S87_FR(rvBass, 0.3, 3); S87_FR(rvXover, 100, 2000); S87_FR(rvShape, 0, 1); S87_FR(rvSpread, 0, 1); S87_FR(rvDiff, 0, 1); S87_FR(rvSpin, 0, 1); S87_FR(rvWander, 0, 1); S87_FR(rvEarly, 0, 1);
+        S87_FR(rvShimAmt, 0, 1); S87_FR(rvShimSemis, -12, 24); S87_FR(rvShim2Amt, 0, 1); S87_FR(rvShim2Semis, -12, 24);
+        S87_IR(delayType, 0, 5); S87_B(dlyHold); S87_FR(dlyShimAmt, 0, 1); S87_FR(dlyShimSemis, -12, 24); S87_FR(dlyCross, -1, 1); S87_FR(dlyWide, 0, 0.5); S87_FR(dlyTap2, 0, 1); S87_FR(dlyTap2Ratio, 0.25, 1.5);
+        S87_IR(dlyVoices, 1, 8); S87_FR(dlySlope, -1, 1); S87_FR(dlyWander, 0, 1); S87_FR(dlySpin, 0, 1); S87_FR(dlyDiff, 0, 1); S87_FR(dlyDuck, 0, 1); S87_FR(dlyDuckThr, 0, 1); S87_FR(dlySmear, 0, 1);
+        S87_FR(dlyModDepth, 0, 1); S87_FR(dlyModRate, 0.05, 8); S87_FR(dlyLevel, 0, 2);
         S87_F(mx0Mix); S87_F(mx0Depth); S87_F(mx0Rate); S87_F(mx0Delay); S87_F(mx0Width); S87_FR(mx0Fb, -0.95f, 0.95f);
         S87_F(mx1Mix); S87_F(mx1Depth); S87_F(mx1Rate); S87_F(mx1Delay); S87_F(mx1Width); S87_FR(mx1Fb, -0.95f, 0.95f);
         S87_F(mx2Mix); S87_F(mx2Depth); S87_F(mx2Rate); S87_F(mx2Delay); S87_F(mx2Width); S87_FR(mx2Fb, -0.95f, 0.95f); S87_FR(chorusFb, -0.95f, 0.95f); S87_FR(crushBits, 1.f, 16.f); S87_FR(crushRate, 1.f, 40.f); S87_FR(crushMix, 0.f, 1.f);

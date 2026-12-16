@@ -9,6 +9,7 @@
 #include <string>
 #include <map>
 #include <vector>
+#include "supurrsaw_space.h"
 
 namespace supurr {
 
@@ -286,6 +287,17 @@ struct Params {
   float eq3Dyn = 0.f, eq3Thr = -24.f, eq3Atk = 10.f, eq3Rel = 120.f, eq3Sat = 0.f; bool eq3Below = false; int eq3SatT = 0;
   float eq4Dyn = 0.f, eq4Thr = -24.f, eq4Atk = 10.f, eq4Rel = 120.f, eq4Sat = 0.f; bool eq4Below = false; int eq4SatT = 0;
   float eq5Dyn = 0.f, eq5Thr = -24.f, eq5Atk = 10.f, eq5Rel = 120.f, eq5Sat = 0.f; bool eq5Below = false; int eq5SatT = 0;
+  // Reverb and delay types (from Purrrverb). Type 0 = Classic, the original engine, so old presets sound the same.
+  // reverbType: 0 Classic, 1 Plate, 2 Hall, 3 Velvet, 4 Room, 5 Chamber, 6 Arena, 7 Spring, 8 Gated, 9 Reverse, 10 Lexicat. The Size knob (reverbSize) is the decay.
+  int reverbType = 0, rvLexMode = 0;          // Lexicat mode: 0 Hall, 1 Random Hall, 2 Plate, 3 Chamber, 4 Room
+  float rvLexBlend = 0.f;                      // 0..1: how much Lexicat is added next to the chosen type (type 10 = Lexicat only)
+  float rvRoom = 1.f, rvMod = 0.5f, rvColor = 0.f, rvSpecial = 0.5f, reverbHighCutHz = 20000.f;
+  float rvBass = 1.f, rvXover = 500.f, rvShape = 0.5f, rvSpread = 0.5f, rvDiff = 0.7f, rvSpin = 0.5f, rvWander = 0.5f, rvEarly = 0.5f;
+  float rvShimAmt = 0.f, rvShimSemis = 12.f, rvShim2Amt = 0.f, rvShim2Semis = 7.f;   // shimmer: shifted tail fed back into the reverb (0 = off)
+  // delayType: 0 Classic, 1 Studio, 2 Tape, 3 Pong, 4 Modulated, 5 Reverse
+  int delayType = 0; bool dlyHold = false;
+  float dlyShimAmt = 0.f, dlyShimSemis = 12.f, dlyCross = 0.f, dlyWide = 0.f, dlyTap2 = 0.f, dlyTap2Ratio = 0.5f;
+  int dlyVoices = 1; float dlySlope = 0.f, dlyWander = 0.f, dlySpin = 0.5f, dlyDiff = 0.f, dlyDuck = 0.f, dlyDuckThr = 0.3f, dlySmear = 0.f, dlyModDepth = 0.f, dlyModRate = 0.8f, dlyLevel = 1.f;
   Params() { for (int i = 0; i < 64; ++i) menv[i] = menv2[i] = menv3[i] = (float)std::exp(-4.0 * i / 63.0); }
 };
 
@@ -739,11 +751,31 @@ struct WidthStage {
     if (ss > 0) { hi = sat(1, sh, ss); }
     if (ms > 0) { m = sat(0, m, ms); }
     const double s2 = sl * wm + hi * wh; oL = m + s2; oR = m - s2; } };
+// Reverb and delay type settings for the shared engines in supurrsaw_space.h (level of each reverb type is matched to the dry level at mix 1, measured with noise: tools/space_probe.cpp)
+static const double kRevLevel[11] = {0.29, 1.652, 1.850, 2.367, 1.849, 1.863, 1.868, 1.797, 1.653, 2.243, 1.655};
+inline space::ReverbSettings spaceReverbSettings(const Params& p) {
+  space::ReverbSettings st; const int t = std::max(1, std::min(10, p.reverbType));
+  st.type = (space::ReverbType)(t == 10 ? 1 : t - 1);
+  st.lexBlend = t == 10 ? 1.f : std::max(0.f, std::min(1.f, p.rvLexBlend));
+  // the plate loop is nearly closed at the top of its range, so Plate and Gated stop at about 8 s
+  auto& r = st.p; r.decay = std::max(0.f, std::min(1.55f, p.reverbSize)) * ((t == 1 || t == 8) ? 0.88f : 1.f); const double dm = std::max(0.0, std::min(0.95, (double)p.reverbDamp));
+  r.dampHz = (float)(500. + 17500. * (1. - dm / 0.95) * (1. - dm / 0.95)); r.preDelayMs = 0.f; r.size = p.rvRoom; r.modDepth = p.rvMod; r.color = p.rvColor; r.special = p.rvSpecial;
+  r.bass = p.rvBass; r.xoverHz = p.rvXover; r.shape = p.rvShape; r.spread = p.rvSpread; r.diffusion = p.rvDiff; r.spin = p.rvSpin; r.wander = p.rvWander; r.early = p.rvEarly; r.lexMode = p.rvLexMode;
+  st.shimmerAmount = p.rvShimAmt; st.shimmerSemis = p.rvShimSemis; st.shimmer2Amount = p.rvShim2Amt; st.shimmer2Semis = p.rvShim2Semis; st.shimmer = true;
+  st.wetHpHz = 20.f; st.wetLpHz = p.reverbHighCutHz; st.mix = 1.f; st.level = 1.f; return st;
+}
+inline space::ShimmerDelayParams spaceDelaySettings(const Params& p, double timeSeconds) {
+  space::ShimmerDelayParams q; q.type = std::max(0, std::min(4, p.delayType - 1)); q.timeMs = (float)(timeSeconds * 1000.); q.feedback = std::min(0.95f, p.delayFb);
+  const double dm = std::max(0.0, std::min(1.0, (double)p.delayDamp)); q.dampHz = (float)(500. + 17500. * (1. - dm) * (1. - dm));
+  q.shimmerAmount = p.dlyShimAmt; q.shiftSemis = p.dlyShimSemis; q.crossFb = p.dlyCross; q.wide = p.dlyWide; q.tap2 = p.dlyTap2; q.tap2Ratio = p.dlyTap2Ratio;
+  q.voices = std::max(1, std::min(8, p.dlyVoices)); q.slope = p.dlySlope; q.wander = p.dlyWander; q.spin = p.dlySpin; q.diffusion = p.dlyDiff; q.hold = p.dlyHold; q.duck = p.dlyDuck; q.duckThr = p.dlyDuckThr;
+  q.smear = p.dlySmear; q.modDepth = p.dlyModDepth; q.modRate = p.dlyModRate; q.level = p.dlyLevel; q.mix = 1.f; return q;
+}
 struct Fx {
-  double sr = 48000.; DelayLine chor, dl, dr, pre, fl[2]; Reverb rev; double lfo = 0., lfoT[3] = {0, 0, 0}, dlp[2] = {0, 0}, rhp = 0., dtSm = -1., ph[2][6] = {}, phFb[2] = {0, 0};
+  double sr = 48000.; DelayLine chor, dl, dr, pre, fl[2]; Reverb rev; space::ReverbUnit srev; space::ShimmerDelay sdel; double lfo = 0., lfoT[3] = {0, 0, 0}, dlp[2] = {0, 0}, rhp = 0., dtSm = -1., ph[2][6] = {}, phFb[2] = {0, 0};
   double wt[8] = {1e9, -1e9, 1e9, -1e9, 1e9, -1e9, 1e9, -1e9};   // min/max of the delay and reverb wet signal, for the live display
   void wetTake(float* o) { for (int i = 0; i < 8; ++i) { o[i] = std::fabs(wt[i]) > 1e8 ? 0.f : (float)wt[i]; wt[i] = (i & 1) ? -1e9 : 1e9; } }
-  void prepare(double s) { sr = s; chor.init((size_t)(0.05 * s)); dl.init((size_t)(2. * s)); dr.init((size_t)(2. * s)); rev.init(s); pre.init((size_t)(0.26 * s)); fl[0].init((size_t)(0.02 * s)); fl[1].init((size_t)(0.02 * s));
+  void prepare(double s) { sr = s; chor.init((size_t)(0.05 * s)); dl.init((size_t)(2. * s)); dr.init((size_t)(2. * s)); rev.init(s); srev.prepare((float)s); sdel.prepare((float)s); pre.init((size_t)(0.26 * s)); fl[0].init((size_t)(0.02 * s)); fl[1].init((size_t)(0.02 * s));
     lfo = 0.; lfoT[0] = lfoT[1] = lfoT[2] = 0.; dlp[0] = dlp[1] = 0.; rhp = 0.; dtSm = -1.; for (auto& a : ph) for (double& v : a) v = 0; phFb[0] = phFb[1] = 0; }
   void process(const Params& p, double& L, double& R) {
     const double m = 0.5 * (L + R); const int mt = p.modFxType;
@@ -781,20 +813,27 @@ struct Fx {
       const double tt = delaySeconds(p) * sr;
       if (dtSm < 0.) dtSm = tt; dtSm += (tt - dtSm) * (1. - std::exp(-1. / (0.06 * sr)));   // time changes glide like tape instead of clicking
       const double t = dtSm;
+      if (p.delayType > 0) {   // shared delay types: the wet signal only, added like the classic one
+        float ol = 0.f, orr = 0.f; sdel.process((float)L, (float)R, ol, orr, spaceDelaySettings(p, dtSm / sr));
+        const double x = p.delayMix * ol, y = p.delayMix * orr; L += x; R += y; wt[0] = std::min(wt[0], x); wt[1] = std::max(wt[1], x); wt[2] = std::min(wt[2], y); wt[3] = std::max(wt[3], y);
+      } else {
       const double a = dl.read(t), b = dr.read(t);
       const double dc = 1. - 0.93 * p.delayDamp, pg = p.delayPing; dlp[0] += dc * (a - dlp[0]); dlp[1] += dc * (b - dlp[1]);
       dl.push(m + (pg * dlp[1] + (1. - pg) * dlp[0]) * p.delayFb); dr.push((pg * dlp[0] + (1. - pg) * dlp[1]) * p.delayFb + (1. - pg) * m);
       L += p.delayMix * dlp[0]; R += p.delayMix * dlp[1];
       { const double x = p.delayMix * dlp[0], y = p.delayMix * dlp[1]; wt[0] = std::min(wt[0], x); wt[1] = std::max(wt[1], x); wt[2] = std::min(wt[2], y); wt[3] = std::max(wt[3], y); }
+      }
     }
     if (p.reverbMix > 0.) {  // mid and side are scaled separately: narrow centre, wide sides
       const double ra = 1. - std::exp(-2. * kPiD * std::max(20., (double)p.reverbLowCutHz) / sr);
       rhp += ra * (m - rhp); const double rin = m - rhp;
       double rin2 = rin; if (p.reverbPre > 0.) { pre.push(rin); rin2 = pre.read(std::max(1., p.reverbPre * 0.001 * sr)); }
-      double wl, wr; rev.run(rin2, p.reverbSize, p.reverbDamp, wl, wr);
+      double wl, wr, kLvl = 0.29;
+      if (p.reverbType == 0) rev.run(rin2, p.reverbSize, p.reverbDamp, wl, wr);
+      else { float ol = 0.f, orr = 0.f; srev.process((float)rin2, (float)rin2, ol, orr, spaceReverbSettings(p)); wl = ol; wr = orr; kLvl = kRevLevel[std::max(1, std::min(10, p.reverbType))]; }
       const double wm = 0.5 * (wl + wr), ws = 0.5 * (wl - wr);
       const double outM = wm * 0.8, outS = ws * (0.4 + 1.2 * p.reverbWidth);
-      const double k = 0.29;   // wet level matches the dry level at mix = 1 (measured with noise), so the knob reads as % wet
+      const double k = kLvl;   // wet level (0.29 for the classic reverb) matches the dry level at mix = 1 (measured with noise), so the knob reads as % wet
       const double mx = std::min(1., (double)p.reverbMix);
       { const double x = mx * (outM + outS) * k, y = mx * (outM - outS) * k; wt[4] = std::min(wt[4], x); wt[5] = std::max(wt[5], x); wt[6] = std::min(wt[6], y); wt[7] = std::max(wt[7], y); }
       L = L * (1. - mx) + mx * (outM + outS) * k; R = R * (1. - mx) + mx * (outM - outS) * k;
