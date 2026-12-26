@@ -9,6 +9,7 @@ finish-args:
   - --share=ipc
   - --device=all
   - --filesystem=xdg-documents
+  - --filesystem=~/.config/Studio 87/SupurrSaw:create      # presets, waves and exports: kept, and shared with the plugin
 modules:
   - name: supurrsaw
     buildsystem: simple

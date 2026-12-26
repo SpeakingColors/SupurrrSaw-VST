@@ -31,6 +31,20 @@ if(NOT S87_WEB_NEW STREQUAL S87_WEB_SRC)
     file(WRITE ${S87_WEB} "${S87_WEB_NEW}")
 endif()
 
+# Linux: started by its name (from a menu entry or a Flatpak), JUCE looked for the app in the current folder, could not start the
+# page process and the window stayed empty.
+set(S87_EXE ${juce_SOURCE_DIR}/modules/juce_core/native/juce_SharedCode_posix.h)
+file(READ ${S87_EXE} S87_EXE_SRC)
+string(FIND "${S87_EXE_SRC}" "/proc/self/exe" S87_AT)
+if(S87_AT EQUAL -1)
+    set(S87_OLD "    return File::getCurrentWorkingDirectory().getChildFile (filename);")
+    string(REPLACE "${S87_OLD}" "   #if JUCE_LINUX\n    if (! filename.containsChar ('/'))\n        return File (\"/proc/self/exe\").getLinkedTarget();\n   #endif\n${S87_OLD}" S87_EXE_NEW "${S87_EXE_SRC}")
+    if(S87_EXE_NEW STREQUAL S87_EXE_SRC)
+        message(FATAL_ERROR "JUCE changed how it finds its own file: check ${S87_EXE}")
+    endif()
+    file(WRITE ${S87_EXE} "${S87_EXE_NEW}")
+endif()
+
 # page the plugin shows: ui/supurrsaw-playground.html + bundled fonts + bridge
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(S87_PAGE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../ui/supurrsaw-playground.html)
