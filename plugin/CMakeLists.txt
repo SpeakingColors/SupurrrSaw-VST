@@ -12,6 +12,25 @@ FetchContent_Declare(juce
 # offline or local copy: cmake -DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE
 FetchContent_MakeAvailable(juce)
 
+# Linux: JUCE opens WebKit and GTK by the names only developer packages have (libwebkit2gtk-4.1.so). On every other computer the
+# window stayed empty. Use the real library names instead.
+set(S87_WEB ${juce_SOURCE_DIR}/modules/juce_gui_extra/native/juce_WebBrowserComponent_linux.cpp)
+file(READ ${S87_WEB} S87_WEB_SRC)
+set(S87_WEB_NEW "${S87_WEB_SRC}")
+foreach(lib libwebkit2gtk-4.1.so=0 libjavascriptcoregtk-4.1.so=0 libsoup-3.0.so=0 libwebkit2gtk-4.0.so=37 libjavascriptcoregtk-4.0.so=18 libsoup-2.4.so=1 libgtk-3.so=0 libglib-2.0.so=0)
+    string(REPLACE "=" ";" lib ${lib})
+    list(GET lib 0 S87_LIB)
+    list(GET lib 1 S87_ABI)
+    string(REPLACE "\"${S87_LIB}\"" "\"${S87_LIB}.${S87_ABI}\"" S87_WEB_NEW "${S87_WEB_NEW}")
+    string(FIND "${S87_WEB_NEW}" "\"${S87_LIB}.${S87_ABI}\"" S87_AT)
+    if(S87_AT EQUAL -1)
+        message(FATAL_ERROR "JUCE changed how it opens ${S87_LIB}: check ${S87_WEB}")
+    endif()
+endforeach()
+if(NOT S87_WEB_NEW STREQUAL S87_WEB_SRC)
+    file(WRITE ${S87_WEB} "${S87_WEB_NEW}")
+endif()
+
 # page the plugin shows: ui/supurrsaw-playground.html + bundled fonts + bridge
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(S87_PAGE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../ui/supurrsaw-playground.html)

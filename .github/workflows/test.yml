@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -20,8 +20,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          c++ -O2 -std=c++17 -o presets_test tools/presets_test.cpp 2> build.log || { echo "::error::$(tail -c 700 build.log | tr '\n' ' ')"; exit 1; }
-          ./presets_test out > test.log 2>&1 || { echo "::error::$(grep -B1 FAIL test.log | head -c 900 | tr '\n' ' ')"; exit 1; }
+          big=""; [ "$RUNNER_OS" = Windows ] && big="-Wl,--stack,67108864"      # the test keeps whole engines on the stack; Windows gives it only 1 MB
+          c++ -O2 -std=c++17 $big -o presets_test tools/presets_test.cpp 2> build.log || { echo "::error::$(tail -c 700 build.log | tr '\n' ' ')"; exit 1; }
+          ./presets_test out > test.log 2>&1 || { echo "::error::$( (grep -B1 FAIL test.log || { echo crashed after:; tail -n 2 test.log; }) | head -c 900 | tr '\n' ' ')"; exit 1; }
           tail -n 3 test.log
       - name: Build the demo renderer
         shell: bash

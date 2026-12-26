@@ -11,7 +11,7 @@ public:
     explicit SupurrEditor (SupurrProcessor&);
     ~SupurrEditor() override;
     void resized() override;
-    void paint (juce::Graphics&) override {}
+    void paint (juce::Graphics&) override;
 
 private:
     void timerCallback() override;
@@ -23,7 +23,9 @@ private:
     std::unique_ptr<juce::WebBrowserComponent> web;
     std::unique_ptr<juce::ResizableBorderComponent> edges;   // all four sides and four corners, aspect ratio kept by the constrainer
     juce::String lastTrips;
+    juce::String noWindow;                                   // Linux without WebKit: what to do, shown instead of the page
     int tripsSeen = 0;
+    juce::Point<int> placedAt { -1, -1 };
     double scopeAcc = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SupurrEditor)

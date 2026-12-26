@@ -1,11 +1,10 @@
 app-id: org.studio87.SupurrSaw
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '50'
 sdk: org.gnome.Sdk
 command: supurrsaw
 finish-args:
-  - --socket=wayland
-  - --socket=fallback-x11
+  - --socket=x11                 # JUCE draws with X11; fallback-x11 gives none on a Wayland desktop (KDE, GNOME), and the app could not open
   - --socket=pulseaudio
   - --share=ipc
   - --device=all

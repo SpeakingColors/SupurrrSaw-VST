@@ -1,8 +1,34 @@
 #include "PluginEditor.h"
 #include "Diagnostics.h"
 #include "BinaryData.h"
+#if JUCE_LINUX
+ #include <dlfcn.h>
+#endif
 
 namespace s87 {
+
+/** Empty when the page can be shown, else the reason and the way out in plain words. */
+static juce::String webKitProblem()
+{
+#if JUCE_LINUX
+    if (juce::SystemStats::getEnvironmentVariable ("S87_NO_WEBKIT", {}).isEmpty())      // for tests
+        for (auto* n : { "libwebkit2gtk-4.1.so.0", "libwebkit2gtk-4.0.so.37" })
+            if (dlopen (n, RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE) != nullptr) return {};      // GTK must never be unloaded again
+    if (juce::File ("/.flatpak-info").existsAsFile())
+        return "This DAW is a Flatpak, and Flatpak DAWs do not include WebKit, which draws this window.\n"
+               "The sound, your projects and automation keep working.\n\n"
+               "To see and edit the sound, use the SupurrSaw app, or a DAW that is installed without Flatpak.";
+    return "This window needs WebKitGTK 4.1, which is not installed. The sound keeps working without it.\n\n"
+           "Install it, then open your DAW again:\n"
+           "Ubuntu, Debian, Mint:   sudo apt install libwebkit2gtk-4.1-0\n"
+           "Fedora:   sudo dnf install webkit2gtk4.1\n"
+           "Bazzite, Silverblue:   rpm-ostree install webkit2gtk4.1   (then restart)\n"
+           "Arch:   sudo pacman -S webkit2gtk-4.1\n\n"
+           "Or use the SupurrSaw app (Flatpak), it brings its own.";
+#else
+    return {};
+#endif
+}
 
 static constexpr int kBaseW = 1500, kBaseH = 890;
 
@@ -164,9 +190,14 @@ SupurrEditor::SupurrEditor (SupurrProcessor& p) : AudioProcessorEditor (&p), pro
                                             .withStatusBarDisabled());
 #endif
 
-    web = std::make_unique<juce::WebBrowserComponent> (opts);
-    addAndMakeVisible (*web);
-    web->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+    noWindow = webKitProblem();
+    if (noWindow.isEmpty())
+    {
+        web = std::make_unique<juce::WebBrowserComponent> (opts);
+        addAndMakeVisible (*web);
+        web->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+    }
+    else Diagnostics::log ("no WebKit: " + noWindow.upToFirstOccurrenceOf ("\n", false, false));
 
     setResizable (true, false);
     setResizeLimits (kBaseW / 3, kBaseH / 3, kBaseW * 2, kBaseH * 2);
@@ -181,6 +212,22 @@ SupurrEditor::SupurrEditor (SupurrProcessor& p) : AudioProcessorEditor (&p), pro
 
 SupurrEditor::~SupurrEditor() { stopTimer(); }
 
+void SupurrEditor::paint (juce::Graphics& g)
+{
+    if (noWindow.isEmpty()) return;
+    g.fillAll (juce::Colour (0xff15161a));
+    auto r = getLocalBounds().toFloat().reduced ((float) getWidth() * 0.12f, (float) getHeight() * 0.1f);
+    const float s = (float) getWidth() / 1180.f;
+    g.setColour (juce::Colour (0xff02ebba));
+    g.setFont (juce::FontOptions (44.f * s, juce::Font::bold));
+    g.drawText ("SupurrSaw", r.removeFromTop (60.f * s), juce::Justification::left);
+    r.removeFromTop (20.f * s);
+    juce::AttributedString t;
+    t.append (noWindow, juce::FontOptions (22.f * s), juce::Colour (0xfff4f5f7));
+    t.setLineSpacing (8.f * s);
+    t.draw (g, r);
+}
+
 void SupurrEditor::resized()
 {
     if (web) web->setBounds (getLocalBounds());
@@ -190,6 +237,15 @@ void SupurrEditor::resized()
 void SupurrEditor::timerCallback()
 {
     if (! web) return;
+#if JUCE_LINUX
+    // the page is its own X11 window and is not told when the window around it moves it (the app's title bar): place it again
+    if (const auto at = getTopLevelComponent()->getLocalPoint (this, juce::Point<int>()); at != placedAt)
+    {
+        placedAt = at;
+        web->setBounds (getLocalBounds().withTrimmedBottom (1));
+        web->setBounds (getLocalBounds());
+    }
+#endif
     const auto m = proc.takeMeters();
     juce::Array<juce::var> arr;
     arr.add (m.l); arr.add (m.r); arr.add (m.active); arr.add (m.lim);
