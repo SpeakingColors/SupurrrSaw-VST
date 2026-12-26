@@ -1,7 +1,7 @@
 #!/bin/bash
 # On a computer without any store set up: install the app, open it on X11 and on a Wayland desktop, and see the real window.
 # Then the same for the .deb.    bash packaging/flatpak/check.sh APP.flatpak [NATIVE.deb]     (for a clean test machine, not for your own computer)
-f=$(realpath "$1"); deb=${2:+$(realpath "$2")}; id=org.studio87.SupurrSaw
+f=$(realpath "$1"); deb=${2:+$(realpath "$2")}; id=org.studio87.SupurrSaw; here=$(cd "$(dirname "$0")" && pwd)
 fail() { echo "::error::$*"; exit 1; }
 if [ -z "$IN_BUS" ]; then
   sudo apt-get update -q; sudo apt-get install -yq flatpak xvfb x11-utils weston dbus-user-session dbus-x11 imagemagick >/dev/null || fail "tools"
@@ -18,6 +18,8 @@ why() {      # what a person needs to find the cause
   echo "::warning::windows: $(xwininfo -root -tree | grep -E '[0-9]+x[0-9]+' | sed 's/  */ /g' | cut -c1-110 | tr '\n' '|' | head -c 800)"
   echo "::warning::app log: $(tail -n 8 $HOME/.var/app/$id/config/Studio\ 87/SupurrSaw/logs/supurrsaw.log 2>/dev/null | tr '\n' '|' | head -c 700)"
   echo "::warning::inside: $(flatpak run --command=sh $id -c 'ls /usr/lib/x86_64-linux-gnu | grep -E "^lib(webkit2gtk|javascriptcoregtk|soup|gtk-3|glib-2)" | tr "\n" " "; ls /usr/libexec | grep -i webkit; ldd /usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0 | grep "not found"' 2>&1 | tr '\n' '|' | head -c 700)"
+  echo "::warning::probe: $(flatpak run --command=python3 $id - < "$here/webkit_probe.py" 2>&1 | tr '\n' '|' | head -c 800)"
+  echo "::warning::page process alone: $(flatpak run --command=sh $id -c 'timeout 5 supurrsaw --juce-gtkwebkitfork-child 0 1 < /dev/null; echo exit $?' 2>&1 | tr -d '\0' | tr '\n' '|' | head -c 600)"
 }
 # the page has tens of thousands of colours, the empty or the "needs WebKit" window under 1000
 look() { for i in $(seq 1 12); do sleep 5; import -window root "$1.png"; c=$(identify -format %k "$1.png"); [ "$c" -gt 15000 ] && { echo "$1: window is complete ($c colours, $((i*5)) s)"; return 0; }; done
