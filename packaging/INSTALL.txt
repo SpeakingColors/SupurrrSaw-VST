@@ -18,25 +18,26 @@ macOS (Apple silicon or Intel, macOS 11 or newer)
   Remove: open "Uninstall SupurrSaw" in the Applications folder. It asks if you also want your saved presets deleted
   (default is Keep).
 
-Linux, DAW installed natively (Debian, Ubuntu, Mint and similar)
-  Install SupurrSaw-linux.deb: double click it in your software centre, or run:
-       sudo apt install ./SupurrSaw-linux.deb
-  It installs the plugin into /usr/lib/vst3 and the standalone app (start menu entry "SupurrSaw").
+Linux, the easy way
+  Studio 87 Gear Updater installs and updates SupurrSaw with one click: https://github.com/SpeakingColors/gearupdater/releases/latest
+
+Linux, the app without a DAW (every distribution, also Bazzite, Fedora, SteamOS)
+  Double click SupurrSaw-flatpak.flatpak and press Install in your software centre. Choose "this user only" if it asks.
+  "Not found" error there? In a terminal type  flatpak install --user  and a space, drag the file into the terminal, press Enter.
+  The first time it fetches one shared package from the internet. Everything else is in the file.
+  Remove: in your software centre, or  flatpak uninstall --user org.studio87.SupurrSaw
+
+Linux, plugin and app on Ubuntu, Debian, Mint and similar
+  Double click SupurrSaw-linux.deb and press Install, or run:  sudo apt install ./SupurrSaw-linux.deb
   Remove: sudo apt remove supurrsaw
-  The window is a web view, so the system needs GTK 3 and WebKitGTK 4.1 (apt installs them for you).
 
-Linux, any other distribution (Fedora, Arch, Bazzite and similar), DAW installed natively
-  Extract SupurrSaw-linux-vst3.tar.gz into ~/.vst3  (create the folder if needed), then rescan plugins.
-  You need GTK 3 and WebKitGTK 4.1 (Fedora: webkit2gtk4.1, Arch: webkit2gtk-4.1).
-  Remove: delete the SupurrSaw.vst3 folder from ~/.vst3.
+Linux, plugin on any other distribution (Fedora, Arch, Bazzite and similar)
+  Extract SupurrSaw-linux-vst3.tar.gz into the folder .vst3 in your home folder (create it if needed), then rescan plugins.
+  The window needs WebKitGTK 4.1. If it is missing, the plugin window tells you what to install.
+  Remove: delete SupurrSaw.vst3 from that folder.
 
-Linux, standalone app only (Flatpak)
-  Install SupurrSaw-flatpak.flatpak: double click it in your software centre, or run:
-       flatpak install --user SupurrSaw-flatpak.flatpak
-  The first time it needs the internet once to fetch the Flatpak runtime.
-  Remove: flatpak uninstall --user org.studio87.SupurrSaw
-  Not for Flatpak DAWs: the plugin window needs WebKitGTK, which Flatpak DAW runtimes do not include.
-  If your DAW is a Flatpak, use the standalone app, or install the DAW natively.
+Linux, DAWs installed as a Flatpak
+  They do not include WebKit, so the plugin window cannot be shown there. Use the SupurrSaw app, or a DAW installed without Flatpak.
 
 Your saved presets, waves, exports and log (kept on remove unless you choose to delete them)
   Windows : %APPDATA%\Studio 87\SupurrSaw
