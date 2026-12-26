@@ -13,9 +13,15 @@ fi
 Xvfb :77 -screen 0 1400x1000x24 & sleep 2; export DISPLAY=:77 LIBGL_ALWAYS_SOFTWARE=1
 dbus-update-activation-environment DISPLAY XDG_RUNTIME_DIR      # what every desktop does at login
 [ -z "$(flatpak remotes --columns=name)" ] || fail "this computer already has a store, the test would prove nothing"
+why() {      # what a person needs to find the cause
+  echo "::warning::processes: $(ps axww -o args | grep -iE 'webkit|supurr|subprocess|bwrap|dbus-proxy' | grep -v grep | cut -c1-140 | tr '\n' '|' | head -c 900)"
+  echo "::warning::windows: $(xwininfo -root -tree | grep -E '[0-9]+x[0-9]+' | sed 's/  */ /g' | cut -c1-110 | tr '\n' '|' | head -c 800)"
+  echo "::warning::app log: $(tail -n 8 $HOME/.var/app/$id/config/Studio\ 87/SupurrSaw/logs/supurrsaw.log 2>/dev/null | tr '\n' '|' | head -c 700)"
+  echo "::warning::inside: $(flatpak run --command=sh $id -c 'ls /usr/lib/x86_64-linux-gnu | grep -E "^lib(webkit2gtk|javascriptcoregtk|soup|gtk-3|glib-2)" | tr "\n" " "; ls /usr/libexec | grep -i webkit; ldd /usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0 | grep "not found"' 2>&1 | tr '\n' '|' | head -c 700)"
+}
 # the page has tens of thousands of colours, the empty or the "needs WebKit" window under 1000
 look() { for i in $(seq 1 12); do sleep 5; import -window root "$1.png"; c=$(identify -format %k "$1.png"); [ "$c" -gt 15000 ] && { echo "$1: window is complete ($c colours, $((i*5)) s)"; return 0; }; done
-  xwininfo -root -tree | grep -i supurr; cat "$1.log"; fail "$1: no complete window ($c colours): $(tail -n 3 "$1.log" | tr '\n' ' ')"; }
+  why; cat "$1.log"; fail "$1: no complete window ($c colours): $(tail -n 3 "$1.log" | tr '\n' ' ')"; }
 flatpak install --user -y --noninteractive "$f" > i.log 2>&1 || { cat i.log; fail "install: $(tail -n 3 i.log | tr '\n' ' ')"; }
 flatpak list --user --columns=application,branch,origin
 flatpak run $id > x11.log 2>&1 & look x11; flatpak kill $id; sleep 2
